@@ -1,11 +1,11 @@
+// Package ioutil mirrors io/ioutil on top of the mode of gooswrap.
 package ioutil
 
 import (
 	"io"
-	ofs "io/fs"
 	oos "os"
 
-	. "github.com/kwitsch/gooswrap"
+	"github.com/kwitsch/gooswrap"
 	"github.com/kwitsch/gooswrap/os"
 )
 
@@ -28,7 +28,10 @@ func ReadAll(r io.Reader) ([]byte, error) {
 // sorted by filename. If an error occurs reading the directory,
 // ReadDir returns no directory entries along with the error.
 func ReadDir(dirname string) ([]os.FileInfo, error) {
-	fi, err := Wrapper.Util.ReadDir(dirname)
+	if gooswrap.Wrapper.IsVirtual() {
+		dirname = gooswrap.Wrapper.GetPath(dirname)
+	}
+	fi, err := gooswrap.Wrapper.Util.ReadDir(dirname)
 	return fromOosFilesInfo(fi), err
 }
 
@@ -37,7 +40,7 @@ func ReadDir(dirname string) ([]os.FileInfo, error) {
 // reads the whole file, it does not treat an EOF from Read as an error
 // to be reported.
 func ReadFile(filename string) ([]byte, error) {
-	return Wrapper.Util.ReadFile(filename)
+	return os.ReadFile(filename)
 }
 
 // TempDir creates a new temporary directory in the directory dir.
@@ -50,10 +53,7 @@ func ReadFile(filename string) ([]byte, error) {
 // will not choose the same directory. It is the caller's responsibility
 // to remove the directory when no longer needed.
 func TempDir(dir, pattern string) (string, error) {
-	if len(dir) == 0 && Wrapper.IsVirtual() {
-		dir = VirtualTempDir
-	}
-	return Wrapper.Util.TempDir(dir, pattern)
+	return os.MkdirTemp(dir, pattern)
 }
 
 // TempFile creates a new temporary file in the directory dir,
@@ -68,10 +68,13 @@ func TempDir(dir, pattern string) (string, error) {
 // to find the pathname of the file. It is the caller's responsibility
 // to remove the file when no longer needed.
 func TempFile(dir, pattern string) (os.File, error) {
-	if len(dir) == 0 && Wrapper.IsVirtual() {
-		dir = VirtualTempDir
+	if dir == "" {
+		dir = os.TempDir()
 	}
-	f, err := Wrapper.Util.TempFile(dir, pattern)
+	if gooswrap.Wrapper.IsVirtual() {
+		dir = gooswrap.Wrapper.GetPath(dir)
+	}
+	f, err := gooswrap.Wrapper.Util.TempFile(dir, pattern)
 	return (os.File)(f), err
 }
 
@@ -79,7 +82,7 @@ func TempFile(dir, pattern string) (os.File, error) {
 // If the file does not exist, WriteFile creates it with permissions perm
 // (before umask); otherwise WriteFile truncates it before writing, without changing permissions.
 func WriteFile(filename string, data []byte, perm os.FileMode) error {
-	return Wrapper.Util.WriteFile(filename, data, (ofs.FileMode)(perm))
+	return os.WriteFile(filename, data, perm)
 }
 
 func fromOosFilesInfo(ofi []oos.FileInfo) []os.FileInfo {

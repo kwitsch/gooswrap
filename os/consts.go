@@ -5,6 +5,7 @@ import (
 	"syscall"
 )
 
+// Flags to open a file.
 const (
 	// Exactly one of O_RDONLY, O_WRONLY, or O_RDWR must be specified.
 	O_RDONLY int = syscall.O_RDONLY // open the file read-only.
@@ -18,17 +19,20 @@ const (
 	O_TRUNC  int = syscall.O_TRUNC  // truncate regular writable file when opened.
 )
 
+// Values for the whence argument of Seek.
 const (
 	SEEK_SET int = 0 // seek relative to the origin of the file
 	SEEK_CUR int = 1 // seek relative to the current offset
 	SEEK_END int = 2 // seek relative to the end
 )
 
+// Separators of the virtual file system. They are the same on every system.
 const (
 	PathSeparator     = '/' // OS-specific path separator
 	PathListSeparator = ':' // OS-specific path list separator
 )
 
+// Bits of a file mode.
 const (
 	// The single letters are the abbreviations
 	// used by the String method's formatting.

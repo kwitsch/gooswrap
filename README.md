@@ -1,66 +1,94 @@
-# Go Os Wrapper
+# gooswrap
 
-gooswrap is a thin wrapper around the os and io/ioutil packages.
+[![CI](https://github.com/kwitsch/gooswrap/actions/workflows/ci.yml/badge.svg)](https://github.com/kwitsch/gooswrap/actions/workflows/ci.yml)
 
-The wrapper provides a virtualisation layer for int testing in an automated environment.
+A thin Go wrapper around `os` and `io/ioutil` with a virtual mode for tests. In the normal mode the functions work on the real operating system. In virtual mode files live in memory ([afero](https://github.com/spf13/afero)), and environment variables, IDs and the host name are values that the test sets.
 
-## Production usage
+## Installation
 
-Just replace the os and io/ioutil packages to the ones provided in this package.
+```bash
+go get github.com/kwitsch/gooswrap@main
+```
 
-```golang
+There are no tagged releases.
+
+## Usage
+
+Replace the imports of the standard library:
+
+```go
 import (
-    "os"
-    "io/ioutil"
+	"github.com/kwitsch/gooswrap/ioutil"
+	"github.com/kwitsch/gooswrap/os"
 )
 ```
 
-To
+The program behaves as before: the wrapper starts in os mode. A test switches to the virtual mode:
 
-```golang
+```go
+package example_test
+
 import (
-    "github.com/kwitsch/gooswrap/os"
-    "github.com/kwitsch/gooswrap/ioutil"
+	"testing"
+
+	"github.com/kwitsch/gooswrap"
+	"github.com/kwitsch/gooswrap/os"
 )
+
+func TestVirtual(t *testing.T) {
+	gooswrap.NewVirtual()
+	t.Cleanup(gooswrap.ToOs)
+
+	if err := gooswrap.Wrapper.Virtual.SetHostname("test-host"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("/config", []byte("content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	host, _ := os.Hostname()             // "test-host"
+	content, _ := os.ReadFile("/config") // "content", not on the real disk
+	t.Log(host, string(content))
+}
 ```
 
-## Test usage
+The mode is global and not synchronized. Do not run tests that switch it in parallel.
 
-A virtual environment can be initialized with `gooswrap.NewVirtual()`.  
-After that several values specified can be set in the virtual environment.  
-Some methodes will return `ErrNotSupported` in virtual mode as not all functions can be virtulaized.  
+## Virtual mode
 
-Ginkgo example:
+`gooswrap.NewVirtual()` starts a new, empty environment, `gooswrap.ToOs()` returns to the real system.
 
-```golang
-When("Set values in virtual environment", func() {
-    const (
-        egid     int    = 991
-        euid     int    = 992
-        gid      int    = 993
-        group    int    = 994
-        pagesize int    = 995
-        pid      int    = 996
-        ppid     int    = 997
-        uid      int    = 998
-    )
-    BeforeEach(func() {
-        gooswrap.NewVirtual()
-        err = gooswrap.Wrapper.Virtual.SetEgid(egid)
-        Expect(err).Should(BeNil())
-        err = gooswrap.Wrapper.Virtual.SetEuid(euid)
-        Expect(err).Should(BeNil())
-        err = gooswrap.Wrapper.Virtual.SetGid(gid)
-        Expect(err).Should(BeNil())
-        err = gooswrap.Wrapper.Virtual.SetGroups([]int{group})
-        Expect(err).Should(BeNil())
-        err = gooswrap.Wrapper.Virtual.SetPagesize(pagesize)
-        Expect(err).Should(BeNil())
-        err = gooswrap.Wrapper.Virtual.SetPid(pid)
-        Expect(err).Should(BeNil())
-        err = gooswrap.Wrapper.Virtual.SetPpid(ppid)
-        Expect(err).Should(BeNil())
-        err = gooswrap.Wrapper.Virtual.SetUid(uid)
-        Expect(err).Should(BeNil())
-    })
-```  
+| Value                                                           | At the start                                        | Change it with                                                                                    |
+| --------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| files                                                           | none                                                | the functions of `os` and `ioutil`, or directly `gooswrap.Wrapper.Fs` and `gooswrap.Wrapper.Util` |
+| working directory                                               | `/`                                                 | `os.Chdir`                                                                                        |
+| environment variables                                           | none                                                | `os.Setenv`, `Wrapper.Virtual.Env`; `Wrapper.Virtual.SyncEnv()` copies those of the process       |
+| host name                                                       | `virtual`                                           | `Wrapper.Virtual.SetHostname`                                                                     |
+| groups                                                          | none                                                | `Wrapper.Virtual.SetGroups`                                                                       |
+| user, group and process IDs, page size                          | those of the process                                | `Wrapper.Virtual.SetUid`, `SetEuid`, `SetGid`, `SetEgid`, `SetPid`, `SetPpid`, `SetPagesize`      |
+| `os.TempDir`, `UserCacheDir`, `UserConfigDir` and `UserHomeDir` | `/tmp`, `/user/cache`, `/user/config`, `/user/home` | fixed; `Wrapper.Virtual.InitDirectories()` creates them                                           |
+
+The methods of `Wrapper.Virtual` return `gooswrap.ErrNotVirtual` in os mode.
+
+## Limits
+
+- `os` covers only a part of the standard package. For example `Open`, `Create`, `OpenFile`, `Stat` and `ReadDir` are missing; use `gooswrap.Wrapper.Fs` and `gooswrap.Wrapper.Util` for them, which work in both modes. They do not know the virtual working directory: pass absolute names, or names from `gooswrap.Wrapper.GetPath`.
+- `Link`, `Symlink`, `Readlink` and `Pipe` return `os.ErrNotSupported` in virtual mode.
+- `Exit`, `Executable`, `Args`, `Stdin`, `Stdout` and `Stderr` belong to the real process in both modes.
+- The types are not aliases. For example `os.FileMode` of this package is not `fs.FileMode`: convert the constants, as in `os.MkdirAll(name, os.FileMode(os.ModePerm))`, and use the types of the standard library with `errors.As`.
+- File permissions are stored but not enforced in virtual mode.
+
+## Development
+
+Requires the Go version from `go.mod`.
+
+```bash
+go test ./...
+golangci-lint run
+```
+
+[AGENTS.md](AGENTS.md) describes the structure and the rules of the repository.
+
+## License
+
+[GNU Lesser General Public License v2.1](LICENSE)

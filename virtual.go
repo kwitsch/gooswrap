@@ -7,7 +7,10 @@ import (
 
 const defaultHostname string = "virtual"
 
-// data store for virtual mode
+// VirtualData holds the values of the virtual mode.
+//
+// Every method can be called on the nil pointer that [WrapperStore] holds in
+// os mode. It then returns [ErrNotVirtual].
 type VirtualData struct {
 	egid     int
 	euid     int
@@ -17,13 +20,12 @@ type VirtualData struct {
 	pid      int
 	ppid     int
 	uid      int
-	// editable hostname
 	hostname string
-	// pseudo environment
+	// Env is the virtual environment. It starts empty.
 	Env map[string]string
 }
 
-// returns new virtual data store
+// newVirtualData takes the IDs and the page size from the running process.
 func newVirtualData() *VirtualData {
 	return &VirtualData{
 		egid:     oos.Getegid(),
@@ -39,222 +41,187 @@ func newVirtualData() *VirtualData {
 	}
 }
 
-// set virtual Egid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetEgid sets the virtual effective group ID.
 func (v *VirtualData) SetEgid(egid int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.egid = egid
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.egid = egid
+	return nil
 }
 
-// get virtual Egid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Egid returns the virtual effective group ID.
 func (v *VirtualData) Egid() (int, error) {
-	return onlyWhenVirtualIntError(v, func() (int, error) {
-		return v.egid, nil
-	})
+	if v == nil {
+		return 0, ErrNotVirtual
+	}
+	return v.egid, nil
 }
 
-// set virtual Euid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetEuid sets the virtual effective user ID.
 func (v *VirtualData) SetEuid(euid int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.euid = euid
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.euid = euid
+	return nil
 }
 
-// get virtual Euid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Euid returns the virtual effective user ID.
 func (v *VirtualData) Euid() (int, error) {
-	return onlyWhenVirtualIntError(v, func() (int, error) {
-		return v.euid, nil
-	})
+	if v == nil {
+		return 0, ErrNotVirtual
+	}
+	return v.euid, nil
 }
 
-// set virtual Gid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetGid sets the virtual group ID.
 func (v *VirtualData) SetGid(gid int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.gid = gid
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.gid = gid
+	return nil
 }
 
-// get virtual Gid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Gid returns the virtual group ID.
 func (v *VirtualData) Gid() (int, error) {
-	return onlyWhenVirtualIntError(v, func() (int, error) {
-		return v.gid, nil
-	})
+	if v == nil {
+		return 0, ErrNotVirtual
+	}
+	return v.gid, nil
 }
 
-// set virtual Groups
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetGroups sets the virtual group IDs.
 func (v *VirtualData) SetGroups(groups []int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.groups = groups
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.groups = groups
+	return nil
 }
 
-// get virtual Groups
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Groups returns the virtual group IDs.
 func (v *VirtualData) Groups() ([]int, error) {
-	if v != nil {
-		return v.groups, nil
+	if v == nil {
+		return make([]int, 0), ErrNotVirtual
 	}
-	return make([]int, 0), ErrNotVirtual
+	return v.groups, nil
 }
 
-// set virtual Pagesize
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetPagesize sets the virtual page size.
 func (v *VirtualData) SetPagesize(pagesize int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.pagesize = pagesize
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.pagesize = pagesize
+	return nil
 }
 
-// get virtual Pagesize
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Pagesize returns the virtual page size.
 func (v *VirtualData) Pagesize() (int, error) {
-	return onlyWhenVirtualIntError(v, func() (int, error) {
-		return v.pagesize, nil
-	})
+	if v == nil {
+		return 0, ErrNotVirtual
+	}
+	return v.pagesize, nil
 }
 
-// set virtual Pid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetPid sets the virtual process ID.
 func (v *VirtualData) SetPid(pid int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.pid = pid
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.pid = pid
+	return nil
 }
 
-// get virtual Pid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Pid returns the virtual process ID.
 func (v *VirtualData) Pid() (int, error) {
-	return onlyWhenVirtualIntError(v, func() (int, error) {
-		return v.pid, nil
-	})
+	if v == nil {
+		return 0, ErrNotVirtual
+	}
+	return v.pid, nil
 }
 
-// set virtual Ppid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetPpid sets the virtual parent process ID.
 func (v *VirtualData) SetPpid(ppid int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.ppid = ppid
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.ppid = ppid
+	return nil
 }
 
-// get virtual Ppid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Ppid returns the virtual parent process ID.
 func (v *VirtualData) Ppid() (int, error) {
-	return onlyWhenVirtualIntError(v, func() (int, error) {
-		return v.ppid, nil
-	})
+	if v == nil {
+		return 0, ErrNotVirtual
+	}
+	return v.ppid, nil
 }
 
-// set virtual Uid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetUid sets the virtual user ID.
 func (v *VirtualData) SetUid(uid int) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.uid = uid
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.uid = uid
+	return nil
 }
 
-// get virtual Uid
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Uid returns the virtual user ID.
 func (v *VirtualData) Uid() (int, error) {
-	return onlyWhenVirtualIntError(v, func() (int, error) {
-		return v.uid, nil
-	})
+	if v == nil {
+		return 0, ErrNotVirtual
+	}
+	return v.uid, nil
 }
 
-// set virtual hostname
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SetHostname sets the virtual hostname.
 func (v *VirtualData) SetHostname(hostname string) error {
-	return onlyWhenVirtual(v, func() {
-		Wrapper.Virtual.hostname = hostname
-	})
+	if v == nil {
+		return ErrNotVirtual
+	}
+	v.hostname = hostname
+	return nil
 }
 
-// get virtual hostname
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// Hostname returns the virtual hostname.
 func (v *VirtualData) Hostname() (string, error) {
-	return onlyWhenVirtualStringError(v, func() (string, error) {
-		return v.hostname, nil
-	})
+	if v == nil {
+		return "", ErrNotVirtual
+	}
+	return v.hostname, nil
 }
 
-// sync current os environment variables to virtual environment variables
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// SyncEnv copies the environment variables of the process to the virtual
+// environment. Virtual variables that the process does not have are kept.
 func (v *VirtualData) SyncEnv() error {
-	return onlyWhenVirtual(v, func() {
-		oenv := oos.Environ()
-		for _, ec := range oenv {
-			es := strings.Split(ec, "=")
-			if len(es) == 2 {
-				v.Env[es[0]] = es[1]
-			}
+	if v == nil {
+		return ErrNotVirtual
+	}
+	for _, entry := range oos.Environ() {
+		// Windows has entries with an empty name such as "=C:=C:\dir".
+		if key, value, ok := strings.Cut(entry, "="); ok && key != "" {
+			v.Env[key] = value
 		}
-	})
+	}
+	return nil
 }
 
-// create TempDir, UserCacheDir, UserConfigDir & UserHomeDir
-// returns ErrNotVirtual if Wrapper isen't in virtual mode
+// InitDirectories creates [VirtualTempDir], [VirtualUserCacheDir],
+// [VirtualUserConfigDir] and [VirtualUserHomeDir] in the virtual file system.
+//
+// It returns [ErrNotVirtual] if v no longer belongs to [Wrapper], so that it
+// never creates them on the real file system.
 func (v *VirtualData) InitDirectories() error {
-	return onlyWhenVirtualError(v, func() error {
-		if err := Wrapper.Fs.MkdirAll(VirtualTempDir, 0777); err != nil {
+	if v == nil || v != Wrapper.Virtual {
+		return ErrNotVirtual
+	}
+	for _, dir := range []string{VirtualTempDir, VirtualUserCacheDir, VirtualUserConfigDir, VirtualUserHomeDir} {
+		if err := Wrapper.Fs.MkdirAll(dir, 0o777); err != nil {
 			return err
 		}
-		if err := Wrapper.Fs.MkdirAll(VirtualUserCacheDir, 0777); err != nil {
-			return err
-		}
-		if err := Wrapper.Fs.MkdirAll(VirtualUserConfigDir, 0777); err != nil {
-			return err
-		}
-		if err := Wrapper.Fs.MkdirAll(VirtualUserHomeDir, 0777); err != nil {
-			return err
-		}
-		return nil
-	})
-}
-
-// executes action if in virtual mode
-// returns ErrNotVirtual if not in virtual mode
-func onlyWhenVirtual(v *VirtualData, action func()) error {
-	if v != nil {
-		action()
-		return nil
 	}
-
-	return ErrNotVirtual
-}
-
-// executes action if in virtual mode and returns its error
-// returns ErrNotVirtual if not in virtual mode
-func onlyWhenVirtualError(v *VirtualData, action func() error) error {
-	if v != nil {
-		return action()
-	}
-
-	return ErrNotVirtual
-}
-
-// executes action if in virtual mode and returns its error
-// returns ErrNotVirtual if not in virtual mode
-func onlyWhenVirtualStringError(v *VirtualData, action func() (string, error)) (string, error) {
-	if v != nil {
-		return action()
-	}
-
-	return "", ErrNotVirtual
-}
-
-// executes action if in virtual mode and returns its error
-// returns ErrNotVirtual if not in virtual mode
-func onlyWhenVirtualIntError(v *VirtualData, action func() (int, error)) (int, error) {
-	if v != nil {
-		return action()
-	}
-
-	return 0, ErrNotVirtual
+	return nil
 }

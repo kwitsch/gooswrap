@@ -1,3 +1,8 @@
+// Package gooswrap switches the packages gooswrap/os and gooswrap/ioutil
+// between the real operating system and a virtual environment for tests.
+//
+// The mode is global and not synchronized: do not switch it while other
+// goroutines use the wrapper, and do not run tests that switch it in parallel.
 package gooswrap
 
 import (
@@ -9,82 +14,61 @@ import (
 	"github.com/spf13/afero"
 )
 
-// data store for wrapper object
+// WrapperStore is the state of the wrapper.
 type WrapperStore struct {
-	// afero filesystem
+	// Fs is the file system in use: the real one or one in memory.
 	Fs afero.Fs
-	// afero ioutil
+	// Util offers the helper functions of afero for Fs.
 	Util *afero.Afero
-	// current working directory
+	// WorkingDirectory is the current directory of the virtual mode. In os
+	// mode it is informational: the process has its own current directory.
 	WorkingDirectory string
-	// virtual data store
+	// Virtual holds the values of the virtual mode. It is nil in os mode.
 	Virtual *VirtualData
 }
 
-// wrapper object
-var Wrapper *WrapperStore
+// Wrapper is the state that all functions use. It starts in os mode.
+var Wrapper = newWrapper(false)
 
-// nolint:gochecknoinits
-func init() {
-	newWrapper(false)
-}
+var windowsDrive = regexp.MustCompile("^[A-Z]:.*")
 
-// initialize new virtual wrapper
+// NewVirtual switches to a new, empty virtual environment.
 func NewVirtual() {
-	newWrapper(true)
+	Wrapper = newWrapper(true)
 }
 
-// set wrapper to os mode
+// ToOs switches to the real operating system.
 func ToOs() {
 	if Wrapper.IsVirtual() {
-		newWrapper(false)
+		Wrapper = newWrapper(false)
 	}
 }
 
-// sets current wrapper to new one
-func newWrapper(virtual bool) {
-	var fs afero.Fs
+func newWrapper(virtual bool) *WrapperStore {
+	wrapper := &WrapperStore{WorkingDirectory: "/"}
 	if virtual {
-		fs = afero.NewMemMapFs()
+		wrapper.Fs = afero.NewMemMapFs()
+		wrapper.Virtual = newVirtualData()
 	} else {
-		fs = afero.NewOsFs()
-	}
-
-	wd := "/"
-	if !virtual {
+		wrapper.Fs = afero.NewOsFs()
 		if dir, err := oos.Getwd(); err == nil {
-			wd = dir
+			wrapper.WorkingDirectory = dir
 		}
 	}
-
-	util := afero.Afero{
-		Fs: fs,
-	}
-
-	wrapper := WrapperStore{
-		Fs:               fs,
-		Util:             &util,
-		WorkingDirectory: wd,
-	}
-
-	if virtual {
-		wrapper.Virtual = newVirtualData()
-	}
-
-	Wrapper = &wrapper
+	wrapper.Util = &afero.Afero{Fs: wrapper.Fs}
+	return wrapper
 }
 
-// Is the Wrapper virtual
+// IsVirtual reports whether the wrapper is in virtual mode.
 func (ws *WrapperStore) IsVirtual() bool {
-	return (ws.Virtual != nil)
+	return ws.Virtual != nil
 }
 
-// get file path prefixed with current working directory if it doesen't start with a slash
+// GetPath returns fpath unchanged if it is absolute, and joined with the
+// working directory otherwise.
 func (ws *WrapperStore) GetPath(fpath string) string {
-	match, _ := regexp.MatchString("^[A-Z]:.*", fpath)
-	if match || strings.HasPrefix(fpath, "/") {
+	if strings.HasPrefix(fpath, "/") || windowsDrive.MatchString(fpath) {
 		return fpath
-	} else {
-		return path.Join(ws.WorkingDirectory, fpath)
 	}
+	return path.Join(ws.WorkingDirectory, fpath)
 }

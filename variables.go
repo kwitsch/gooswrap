@@ -2,6 +2,5 @@ package gooswrap
 
 import "errors"
 
-var (
-	ErrNotVirtual = errors.New("Wrapper is not virtual")
-)
+// ErrNotVirtual is returned by the methods of [VirtualData] in os mode.
+var ErrNotVirtual = errors.New("wrapper is not virtual")

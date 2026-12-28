@@ -1,0 +1,73 @@
+version: "2"
+
+# The standard set (errcheck, govet, ineffassign, staticcheck, unused) plus the
+# linters below. A finding is fixed, not silenced: a nolint comment names its
+# linter and gives a reason (nolintlint).
+linters:
+  enable:
+    - asasalint
+    - asciicheck
+    - bidichk
+    - bodyclose
+    - contextcheck
+    - copyloopvar
+    - durationcheck
+    - errorlint
+    - exptostd
+    - fatcontext
+    - forcetypeassert
+    - gocheckcompilerdirectives
+    - gocritic
+    - gosec
+    - intrange
+    - makezero
+    - mirror
+    - misspell
+    - modernize
+    - nakedret
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+    - perfsprint
+    - predeclared
+    - reassign
+    - recvcheck
+    - revive
+    - thelper
+    - tparallel
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
+  exclusions:
+    rules:
+      # os.Setenv, os.Chdir and os.MkdirTemp are what the tests are about.
+      - path: _test\.go
+        linters:
+          - usetesting
+      # The names mirror the standard library or are part of the public API.
+      - path: ^(os/(consts|variables)|virtual)\.go$
+        linters:
+          - revive
+        text: "^(var-naming|exported):"
+      # The name of a directory in the virtual file system is not a secret.
+      - path: ^os/functions\.go$
+        linters:
+          - gosec
+        text: "^G404:"
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/kwitsch/gooswrap
