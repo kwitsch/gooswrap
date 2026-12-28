@@ -1,18 +1,17 @@
 package os
 
 import (
-	"fmt"
 	oos "os"
 
-	. "github.com/kwitsch/gooswrap"
+	"github.com/kwitsch/gooswrap"
 )
 
 // Clearenv deletes all environment variables.
 func Clearenv() {
-	if !Wrapper.IsVirtual() {
+	if !gooswrap.Wrapper.IsVirtual() {
 		oos.Clearenv()
 	} else {
-		Wrapper.Virtual.Env = make(map[string]string)
+		gooswrap.Wrapper.Virtual.Env = make(map[string]string)
 	}
 }
 
@@ -20,13 +19,13 @@ func Clearenv() {
 // in the form "key=value".
 func Environ() []string {
 	var res []string
-	if !Wrapper.IsVirtual() {
+	if !gooswrap.Wrapper.IsVirtual() {
 		res = oos.Environ()
 	} else {
-		res = make([]string, len(Wrapper.Virtual.Env))
+		res = make([]string, len(gooswrap.Wrapper.Virtual.Env))
 		i := 0
-		for k, v := range Wrapper.Virtual.Env {
-			res[i] = fmt.Sprintf("%s=%s", k, v)
+		for k, v := range gooswrap.Wrapper.Virtual.Env {
+			res[i] = k + "=" + v
 			i++
 		}
 	}
@@ -44,15 +43,10 @@ func ExpandEnv(s string) string {
 // It returns the value, which will be empty if the variable is not present.
 // To distinguish between an empty value and an unset value, use LookupEnv.
 func Getenv(key string) string {
-	if !Wrapper.IsVirtual() {
+	if !gooswrap.Wrapper.IsVirtual() {
 		return oos.Getenv(key)
-	} else {
-		if v, ok := Wrapper.Virtual.Env[key]; ok {
-			return v
-		} else {
-			return ""
-		}
 	}
+	return gooswrap.Wrapper.Virtual.Env[key]
 }
 
 // LookupEnv retrieves the value of the environment variable named
@@ -61,31 +55,28 @@ func Getenv(key string) string {
 // Otherwise the returned value will be empty and the boolean will
 // be false.
 func LookupEnv(key string) (string, bool) {
-	if !Wrapper.IsVirtual() {
+	if !gooswrap.Wrapper.IsVirtual() {
 		return oos.LookupEnv(key)
-	} else {
-		v, ok := Wrapper.Virtual.Env[key]
-		return v, ok
 	}
+	v, ok := gooswrap.Wrapper.Virtual.Env[key]
+	return v, ok
 }
 
 // Setenv sets the value of the environment variable named by the key.
 // It returns an error, if any.
 func Setenv(key, value string) error {
-	if !Wrapper.IsVirtual() {
+	if !gooswrap.Wrapper.IsVirtual() {
 		return oos.Setenv(key, value)
-	} else {
-		Wrapper.Virtual.Env[key] = value
-		return nil
 	}
+	gooswrap.Wrapper.Virtual.Env[key] = value
+	return nil
 }
 
 // Unsetenv unsets a single environment variable.
 func Unsetenv(key string) error {
-	if !Wrapper.IsVirtual() {
+	if !gooswrap.Wrapper.IsVirtual() {
 		return oos.Unsetenv(key)
-	} else {
-		delete(Wrapper.Virtual.Env, key)
-		return nil
 	}
+	delete(gooswrap.Wrapper.Virtual.Env, key)
+	return nil
 }

@@ -1,103 +1,102 @@
 package os_test
 
 import (
-	. "github.com/onsi/ginkgo/v2"
-	. "github.com/onsi/gomega"
+	oos "os"
+	"slices"
+	"strings"
+	"testing"
 
 	"github.com/kwitsch/gooswrap"
-
-	oos "os"
-
 	"github.com/kwitsch/gooswrap/os"
 )
 
-const (
-	testKey1   string = "tk1"
-	testValue1 string = "tv1"
-	testKey2   string = "tk2"
-	testValue2 string = "tv2"
-)
+// restoreEnv undoes every change that the test makes to the environment.
+func restoreEnv(t *testing.T) {
+	t.Helper()
+	env := oos.Environ()
+	t.Cleanup(func() {
+		oos.Clearenv()
+		for _, entry := range env {
+			key, value, _ := strings.Cut(entry, "=")
+			if err := oos.Setenv(key, value); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+}
 
-var _ = Describe("Environment functions", func() {
-	var (
-		err error
-		ok  bool
-		val string
-	)
-
-	When("Wrapper in OS mode", func() {
-		BeforeEach(func() {
+func TestEnvironment(t *testing.T) {
+	for mode, prepare := range map[string]func(t *testing.T){
+		"os": func(t *testing.T) {
+			t.Helper()
 			gooswrap.ToOs()
-			err = oos.Setenv(testKey1, testValue1)
-			Expect(err).Should(BeNil())
-		})
-		It("Clearenv", func() {
-			Expect(oos.Environ()).ShouldNot(HaveLen(0))
+			restoreEnv(t)
+			must(t, oos.Setenv("tk1", "tv1"))
+		},
+		"virtual": func(t *testing.T) {
+			t.Helper()
+			virtual(t).Env["tk1"] = "tv1"
+		},
+	} {
+		// lookup reads around the function under test.
+		lookup := func(key string) (string, bool) {
+			if mode == "os" {
+				return oos.LookupEnv(key)
+			}
+			value, ok := gooswrap.Wrapper.Virtual.Env[key]
+			return value, ok
+		}
+		t.Run(mode+"/"+"Clearenv", func(t *testing.T) {
+			prepare(t)
+			equal(t, len(os.Environ()) > 0, true)
 			os.Clearenv()
-			Expect(oos.Environ()).Should(HaveLen(0))
+			equal(t, len(os.Environ()), 0)
+			_, ok := lookup("tk1")
+			equal(t, ok, false)
 		})
-		It("Environ", func() {
-			Expect(os.Environ()).ShouldNot(HaveLen(0))
+		t.Run(mode+"/"+"Environ", func(t *testing.T) {
+			prepare(t)
+			equal(t, slices.Contains(os.Environ(), "tk1=tv1"), true)
 		})
-		It("ExpandEnv", func() {
-			val = os.ExpandEnv("$" + testKey1)
-			Expect(val).Should(Equal(testValue1))
+		t.Run(mode+"/"+"ExpandEnv", func(t *testing.T) {
+			prepare(t)
+			equal(t, os.ExpandEnv("$tk1 ${tk1}"), "tv1 tv1")
 		})
-		It("Getenv", func() {
-			Expect(os.Getenv(testKey1)).Should(Equal(testValue1))
+		t.Run(mode+"/"+"Getenv", func(t *testing.T) {
+			prepare(t)
+			equal(t, os.Getenv("tk1"), "tv1")
+			equal(t, os.Getenv("tk2"), "")
 		})
-		It("LookupEnv", func() {
-			val, ok = os.LookupEnv(testKey1)
-			Expect(ok).Should(BeTrue())
-			Expect(val).Should(Equal(testValue1))
+		t.Run(mode+"/"+"LookupEnv", func(t *testing.T) {
+			prepare(t)
+			value, ok := os.LookupEnv("tk1")
+			equal(t, ok, true)
+			equal(t, value, "tv1")
+			_, ok = os.LookupEnv("tk2")
+			equal(t, ok, false)
 		})
-		It("Setenv", func() {
-			err = os.Setenv(testKey2, testValue2)
-			Expect(err).Should(BeNil())
-			_, ok = oos.LookupEnv(testKey2)
-			Expect(ok).Should(BeTrue())
+		t.Run(mode+"/"+"Setenv", func(t *testing.T) {
+			prepare(t)
+			must(t, os.Setenv("tk2", "tv2"))
+			value, ok := lookup("tk2")
+			equal(t, ok, true)
+			equal(t, value, "tv2")
 		})
-		It("Unsetenv", func() {
-			err = os.Unsetenv(testKey1)
-			Expect(err).Should(BeNil())
-			_, ok = oos.LookupEnv(testKey1)
-			Expect(ok).Should(BeFalse())
+		t.Run(mode+"/"+"Unsetenv", func(t *testing.T) {
+			prepare(t)
+			must(t, os.Unsetenv("tk1"))
+			_, ok := lookup("tk1")
+			equal(t, ok, false)
 		})
-	})
-	When("Wrapper in Virtual mode", func() {
-		BeforeEach(func() {
-			gooswrap.NewVirtual()
-			gooswrap.Wrapper.Virtual.Env[testKey1] = testValue1
-			Expect(gooswrap.Wrapper.Virtual.Env).ShouldNot(HaveLen(0))
-		})
-		It("Clearenv", func() {
-			Expect(os.Environ()).ShouldNot(HaveLen(0))
-			os.Clearenv()
-			Expect(os.Environ()).Should(HaveLen(0))
-		})
-		It("Environ", func() {
-			Expect(os.Environ()).ShouldNot(HaveLen(0))
-		})
-		It("ExpandEnv", func() {
-			val = os.ExpandEnv("$" + testKey1)
-			Expect(val).Should(Equal(testValue1))
-		})
-		It("LookupEnv", func() {
-			val, ok = os.LookupEnv(testKey1)
-			Expect(ok).Should(BeTrue())
-			Expect(val).Should(Equal(testValue1))
-		})
-		It("Setenv", func() {
-			err = os.Setenv(testKey2, testValue2)
-			Expect(err).Should(BeNil())
-			_, ok = gooswrap.Wrapper.Virtual.Env[testKey2]
-			Expect(ok).Should(BeTrue())
-		})
-		It("Unsetenv", func() {
-			err = os.Unsetenv(testKey1)
-			Expect(err).Should(BeNil())
-			_, ok = os.LookupEnv(testKey1)
-			Expect(ok).Should(BeFalse())
-		})
-	})
-})
+	}
+}
+
+func TestVirtualEnvironmentLeavesTheProcessAlone(t *testing.T) {
+	restoreEnv(t)
+	virtual(t)
+	must(t, os.Setenv("tk3", "tv3"))
+	_, ok := oos.LookupEnv("tk3")
+	equal(t, ok, false)
+	os.Clearenv()
+	equal(t, len(oos.Environ()) > 0, true)
+}
